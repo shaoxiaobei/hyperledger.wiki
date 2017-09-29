@@ -99,5 +99,87 @@ func (eng *EngineImpl) GetHandlerFactory() peer.HandlerFactory {
 	return NewConsensusHandler
 }
 ```
-返回了`func NewConsensusHandler(coord peer.MessageHandlerCoordinator,stream peer.ChatStream, initiatedStream bool) (peer.MessageHandler, error)`的返回值，这里还没有向`NewConsensusHandler`传递`stream`等参数，参数的传递过程在下面的分栏说明。
+返回了`func NewConsensusHandler(coord peer.MessageHandlerCoordinator,stream peer.ChatStream, initiatedStream bool) (peer.MessageHandler, error)`的返回值，这里还没有向`NewConsensusHandler`传递`stream`等参数，参数的传递过程在“`peer.chatWithSomePeers(peerNodes)`”分栏中说明。
 ## `peer.chatWithSomePeers(peerNodes)`
+在通过`func NewPeerWithEngine(secHelperFunc func() crypto.Peer, engFactory EngineFactory) (peer *Impl, err error)`初始化一个`peer`时，`peer`调用了函数
+```
+func (p *Impl) chatWithSomePeers(addresses []string) {
+	
+	for _, address := range addresses {
+               ...
+	       go p.chatWithPeer(address)
+	}
+        ...
+}
+```
+进一步调用了
+```
+func (p *Impl) chatWithPeer(address string) error {
+	...
+	ctx := context.Background()
+	stream, err := serverClient.Chat(ctx)
+        ...
+	err = p.handleChat(ctx, stream, true)
+	...
+}
+```
+在这里，初始化了`ctx`和`stream`,并把他们作为参数传递给了`func handleChat()`
+```
+func (p *Impl) handleChat(ctx context.Context, stream ChatStream, initiatedStream bool) error {
+        ...
+	handler, err := p.handlerFactory(p, stream, initiatedStream)
+	...
+	for {
+		in, err := stream.Recv()
+		if err == io.EOF {
+			peerLogger.Debug("Received EOF, ending Chat")
+			return nil
+		}
+		if err != nil {
+			e := fmt.Errorf("Error during Chat, stopping handler: %s", err)
+			peerLogger.Error(e.Error())
+			return e
+		}
+		err = handler.HandleMessage(in)
+		if err != nil {
+			peerLogger.Errorf("Error handling message: %s", err)
+			//return err
+		}
+	}
+}
+```
+在这里，首先通过`handler, err := p.handlerFactory(p, stream, initiatedStream)`初始化了一个`handler`，`p.handlerFactory`最先是在`func NewPeerWithEngine(secHelperFunc func() crypto.Peer, engFactory EngineFactory) (peer *Impl, err error)`中定义，就像在上一个分栏“ `peer.handlerFactory = peer.engine.GetHandlerFactory()`”中所说，函数层层调用、参数层层传递到了`func NewConsensusHandler(coord peer.MessageHandlerCoordinator,stream peer.ChatStream, initiatedStream bool) (peer.MessageHandler, error)`：
+```
+func NewConsensusHandler(coord peer.MessageHandlerCoordinator,
+	stream peer.ChatStream, initiatedStream bool) (peer.MessageHandler, error) {
+
+	peerHandler, err := peer.NewPeerHandler(coord, stream, initiatedStream) 
+        ...
+	handler := &ConsensusHandler{
+		MessageHandler: peerHandler,
+		coordinator:    coord,
+	}
+
+	...
+
+	handler.consenterChan = make(chan *util.Message, consensusQueueSize)
+	getEngineImpl().consensusFan.AddFaninChannel(handler.consenterChan)
+
+	return handler, nil
+}
+```
+在这里，实例化了`handler`，并创建了一个能够传递`Message`类型变量的管道给了`handler.consenterChan`,然后把它作为参数传递给了
+```
+func (fan *MessageFan) AddFaninChannel(channel <-chan *Message) {
+        ...
+	fan.ins = append(fan.ins, channel)
+
+	go func() {
+		for msg := range channel {
+			fan.out <- msg
+		}
+                ...
+	}()
+}
+```
+在这里，把`handler.consenterChan`记为`channel`加入到了`MessageFan`的管道数组`ins`里，并启动一个线程，不断的把`msg`放入到`out`管道里。

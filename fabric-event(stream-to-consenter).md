@@ -21,7 +21,7 @@ func NewPeerWithEngine(secHelperFunc func() crypto.Peer, engFactory EngineFactor
 ```
 下面从该函数里的这几条语句开始分析`stream to consenter`的过程。
 ## `peer = new(Impl)`
-首先调用`go`语言里的内建函数`new()`初始化一个指向`Impl`类型的指针`peer`，`Impl`是一个结构体类型的参数，其中就包含`engine`、`handlerFactory`、`chatWithSomePeers`等成员变量。`Impl`定义在`core/peer/peer.go`里
+首先调用`go`语言里的内建函数`new()`初始化一个指向`Impl`类型的指针`peer`，`Impl`是一个结构体类型的参数，其中就包含`engine`、`handlerFactory`等成员变量。`Impl`定义在`core/peer/peer.go`里
 ```
 type Impl struct {
 	handlerFactory HandlerFactory

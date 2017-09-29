@@ -182,4 +182,29 @@ func (fan *MessageFan) AddFaninChannel(channel <-chan *Message) {
 	}()
 }
 ```
-在这里，把`handler.consenterChan`记为`channel`加入到了`MessageFan`的管道数组`ins`里，并启动一个线程，不断的把`msg`放入到`out`管道里。
+在这里，把`handler.consenterChan`记为`channel`加入到了`MessageFan`的管道数组`ins`里，并启动一个线程，不断的把`msg`放入到`out`管道里，想要从`out`里读取消息就如前面所说，在func GetEngine(coord peer.MessageHandlerCoordinator) (peer.Engine, error)里通过一个`for`循环从out里读取。
+```
+for msg := range engine.consensusFan.GetOutChannel() {
+				engine.consenter.RecvMsg(msg.Msg, msg.Sender)
+			}
+```
+那么，消息是怎么进入到`handler.consenterChan`里的呢？再返回来看`func (p *Impl) handleChat(ctx context.Context, stream ChatStream, initiatedStream bool) error`:
+```
+func (p *Impl) handleChat(ctx context.Context, stream ChatStream, initiatedStream bool) error {
+        ...
+	handler, err := p.handlerFactory(p, stream, initiatedStream)
+	...
+	for {
+		in, err := stream.Recv()
+		...
+		err = handler.HandleMessage(in)
+		if err != nil {
+			peerLogger.Errorf("Error handling message: %s", err)
+			//return err
+		}
+	}
+}
+```
+从`stream`里得到消息放入`in`，把`in`交给了`handler.HandleMessage(in)`,在`consensus/helper/handler.go`里的`func (handler *ConsensusHandler) HandleMessage(msg *pb.Message) error`通过`handler.consenterChan <- &util.Message`把消息放入到了`handler.HandleMessage(in)`里。
+
+

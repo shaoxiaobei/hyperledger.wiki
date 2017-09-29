@@ -72,14 +72,26 @@ type EngineImpl struct {
 	consensusFan *util.MessageFan
 }
 ```
-`EngineImpl`是一个结构体，其中定义了`consenter`、`helper`、`consensusFan`等成员变量。
-在`func GetEngine(coord peer.MessageHandlerCoordinator) (peer.Engine, error) `里，启动了一个线程。在该线程内部有一个`for`循环，
+`EngineImpl`是一个结构体，其中定义了`consenter`、`helper`、`consensusFan`等成员变量。其中`consensusFan`是`MessageFan`类型的一个指针，
+```
+type MessageFan struct {
+	ins  []<-chan *Message
+	out  chan *Message
+	lock sync.Mutex
+}
+```
+即，`MessageFan`是一个结构体，它包括定义了一个名为`out`的双向管道和一个名为`ins`的管道类型的数组。在`func GetEngine(coord peer.MessageHandlerCoordinator) (peer.Engine, error) `里，启动了一个线程。在该线程内部有一个`for`循环，
 ```
 for msg := range engine.consensusFan.GetOutChannel() {
 				engine.consenter.RecvMsg(msg.Msg, msg.Sender)
 			}
 ```
-不断的通过调用`GetOutChannel()`从`channel`里读取消息给`consenter`。
+```
+func (fan *MessageFan) GetOutChannel() <-chan *Message {
+	return fan.out
+}
+```
+`engine.consensusFan.GetOutChannel()`的返回值就是`MessageFan.out`类型的管道，`msg`不断的从管道里读取消息给`consenter`。
 
 ## `peer.handlerFactory = peer.engine.GetHandlerFactory()`
 ## `peer.chatWithSomePeers(peerNodes)`

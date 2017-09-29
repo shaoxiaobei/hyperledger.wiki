@@ -92,6 +92,12 @@ func (fan *MessageFan) GetOutChannel() <-chan *Message {
 }
 ```
 `engine.consensusFan.GetOutChannel()`的返回值就是`MessageFan.out`类型的管道，`msg`不断的从管道里读取消息给`consenter`。
-
 ## `peer.handlerFactory = peer.engine.GetHandlerFactory()`
+这里初始化了`peer`的成员变量`handlerFactory`，`engine`通过
+```
+func (eng *EngineImpl) GetHandlerFactory() peer.HandlerFactory {
+	return NewConsensusHandler
+}
+```
+返回了`func NewConsensusHandler(coord peer.MessageHandlerCoordinator,stream peer.ChatStream, initiatedStream bool) (peer.MessageHandler, error)`的返回值，这里还没有向`NewConsensusHandler`传递`stream`等参数，参数的传递过程在下面的分栏说明。
 ## `peer.chatWithSomePeers(peerNodes)`

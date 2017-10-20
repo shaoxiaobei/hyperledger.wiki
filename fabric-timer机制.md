@@ -49,6 +49,7 @@ type timerStart struct {
 ```
 * `stopChan:  make(chan struct{})`: 该管道非空说明要停止计时。
 * `threaded{make(chan struct{})}`：`thread`里面初始化了一个`exit chan struct{}`，允许线程从选择中断。
+
 2、启动一个goroutine,调用了`func (et *timerImpl) loop()`,在这个里面循环对放入`timerImpl`下的各个管道里的事件（或结构体等）进行处理。
 ```
 func (et *timerImpl) loop() {
@@ -99,4 +100,14 @@ func (et *timerImpl) loop() {
 	}
 }
 ```
-
+# 事件的传入
+通过调用`SoftReset()`、`Reset()`函数把事件放入`startChan`：
+```
+func (et *timerImpl) Reset(timeout time.Duration, event Event) {
+	et.startChan <- &timerStart{
+		duration: timeout,
+		event:    event,
+		hard:     true,
+	}
+}
+```
